@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>产品规格录入</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,sans-serif;background:#f5f6fa;min-height:100vh;padding:24px 16px}
+.wrap{max-width:760px;margin:0 auto}
+h2{font-size:18px;font-weight:700;color:#1a1a2e;margin-bottom:4px}
+.sub{font-size:12px;color:#999;margin-bottom:20px}
+.card{background:#fff;border-radius:12px;padding:20px;box-shadow:0 2px 10px rgba(0,0,0,.06);margin-bottom:20px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.full{grid-column:1/-1}
+label{display:block;font-size:12px;font-weight:600;color:#555;margin-bottom:4px}
+input,textarea{width:100%;border:1px solid #d1d5db;border-radius:6px;padding:8px 12px;font-size:13px;outline:none;font-family:inherit;transition:border .2s}
+input:focus,textarea:focus{border-color:#4f6ef7}
+textarea{resize:vertical}
+.btn-row{display:flex;gap:10px;margin-top:18px}
+.btn-primary{flex:1;background:#4f6ef7;color:#fff;border:none;border-radius:8px;padding:10px 0;font-weight:600;font-size:14px;cursor:pointer}
+.btn-primary:hover{background:#3a5be0}
+.btn-reset{background:#f0f0f0;color:#555;border:none;border-radius:8px;padding:10px 16px;font-weight:600;font-size:14px;cursor:pointer}
+.btn-reset:hover{background:#e0e0e0}
+.result-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.result-title{font-weight:700;font-size:14px;color:#333}
+.result-title span{color:#4f6ef7}
+.btn-copy{background:#1a1a2e;color:#fff;border:none;border-radius:7px;padding:7px 18px;font-weight:600;font-size:13px;cursor:pointer;transition:background .2s}
+.btn-copy.ok{background:#22c55e}
+.hint{font-size:11px;color:#aaa;margin-bottom:10px}
+.tbl-wrap{overflow-x:auto;margin-bottom:14px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+thead tr{background:#f5f6fa}
+th{padding:8px 10px;text-align:left;color:#555;font-weight:600;border-bottom:2px solid #e5e7eb;white-space:nowrap}
+tbody tr:nth-child(even){background:#fafafa}
+tbody tr{border-bottom:1px solid #f0f0f0}
+td{padding:6px 8px}
+td.lbl{padding:6px 10px;font-weight:500;white-space:nowrap;color:#1a1a2e}
+td.fix{padding:6px 10px;color:#555}
+.cell-inp{width:100%;border:1px solid #e0e0e0;border-radius:5px;padding:5px 7px;font-size:13px;background:#fafafa;text-align:right}
+.cell-inp:focus{border-color:#4f6ef7;outline:none;background:#fff}
+#result{display:none}
+.copy-area{width:100%;font-size:12px;font-family:monospace;border:1px dashed #ccc;border-radius:6px;padding:10px;background:#f9fafb;color:#666;resize:none}
+.footer-hint{font-size:11px;color:#aaa;margin-top:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h2>📦 产品规格录入</h2>
+  <p class="sub">填写默认价格，生成后可以按行单独修改售价和供货价</p>
+
+  <div class="card">
+    <div class="grid">
+      <div class="full"><label>产品名称</label><input id="name" placeholder="e.g. 机械键盘"/></div>
+      <div><label>规格（逗号或换行分隔）</label><textarea id="specs" rows="3" placeholder="S,M,L 或每行一个"></textarea></div>
+      <div><label>颜色（逗号或换行分隔）</label><textarea id="colors" rows="3" placeholder="红,蓝,黑 或每行一个"></textarea></div>
+      <div><label>默认售价 (¥)</label><input id="salePrice" type="number" placeholder="0.00"/></div>
+      <div><label>默认供货价 (¥)</label><input id="supplyPrice" type="number" placeholder="0.00"/></div>
+      <div><label>快递费 (¥)</label><input id="shipping" type="number" placeholder="0.00"/></div>
+      <div><label>平台技术费比例 (%)</label><input id="platformRate" type="number" placeholder="5"/></div>
+      <div><label>运费险成本 (¥)</label><input id="insuranceCost" type="number" placeholder="0.00"/></div>
+    </div>
+    <div class="btn-row">
+      <button class="btn-primary" onclick="generate()">生成组合</button>
+      <button class="btn-reset" onclick="reset()">重置</button>
+    </div>
+  </div>
+
+  <div class="card" id="result">
+    <div class="result-header">
+      <span class="result-title" id="resultTitle"></span>
+      <button class="btn-copy" id="copyBtn" onclick="copyTable()">📋 复制</button>
+    </div>
+    <p class="hint">💡 售价和供货价可以逐行修改</p>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr>
+          <th>规格*颜色</th><th>当前售价</th><th>供货价</th><th>快递费</th><th>平台技术费比例</th><th>运费险成本</th>
+        </tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+    <textarea class="copy-area" id="copyArea" readonly rows="6"></textarea>
+    <p class="footer-hint">或在文本框里 Ctrl+A 全选 → Ctrl+C 复制</p>
+  </div>
+</div>
+
+<script>
+let rows = [];
+
+function val(id){ return document.getElementById(id).value.trim(); }
+function split(str){ return str.split(/[，,、\n]+/).map(s=>s.trim()).filter(Boolean); }
+
+function generate(){
+  const specs   = split(val("specs"));
+  const colors  = split(val("colors"));
+  if(!specs.length || !colors.length){ alert("请输入颜色和规格"); return; }
+
+  rows = [];
+  for(const spec of specs)
+    for(const color of colors)
+      rows.push({
+        combo: spec+"*"+color,
+        salePrice:    val("salePrice"),
+        supplyPrice:  val("supplyPrice"),
+        shipping:     val("shipping"),
+        platformRate: val("platformRate") ? val("platformRate")+"%" : "",
+        insuranceCost:val("insuranceCost")
+      });
+
+  renderTable();
+}
+
+function renderTable(){
+  const name = val("name");
+  document.getElementById("resultTitle").innerHTML =
+    (name ? `<span>${name} · </span>` : "") + `共 ${rows.length} 个组合`;
+
+  const tbody = document.getElementById("tbody");
+  tbody.innerHTML = "";
+  rows.forEach((r, i) => {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td class="lbl">${r.combo}</td>
+      <td><input class="cell-inp" type="number" value="${r.salePrice}" placeholder="售价"
+          oninput="rows[${i}].salePrice=this.value;updateCopyArea()"/></td>
+      <td><input class="cell-inp" type="number" value="${r.supplyPrice}" placeholder="供货价"
+          oninput="rows[${i}].supplyPrice=this.value;updateCopyArea()"/></td>
+      <td class="fix">${r.shipping ? "¥"+r.shipping : "—"}</td>
+      <td class="fix">${r.platformRate || "—"}</td>
+      <td class="fix">${r.insuranceCost ? "¥"+r.insuranceCost : "—"}</td>`;
+    tbody.appendChild(tr);
+  });
+
+  updateCopyArea();
+  document.getElementById("result").style.display = "block";
+}
+
+function updateCopyArea(){
+  document.getElementById("copyArea").value =
+    rows.map(r => [r.combo,"",r.salePrice,r.supplyPrice,r.shipping,r.platformRate,"",r.insuranceCost].join("\t")).join("\n");
+}
+
+function copyTable(){
+  const ta = document.getElementById("copyArea");
+  ta.select(); ta.setSelectionRange(0,99999);
+  document.execCommand("copy");
+  const btn = document.getElementById("copyBtn");
+  btn.textContent = "✓ 已复制！"; btn.classList.add("ok");
+  setTimeout(()=>{ btn.textContent = "📋 复制"; btn.classList.remove("ok"); }, 2000);
+}
+
+function reset(){
+  ["name","specs","colors","salePrice","supplyPrice","shipping","platformRate","insuranceCost"]
+    .forEach(id => document.getElementById(id).value = "");
+  rows = [];
+  document.getElementById("result").style.display = "none";
+}
+</script>
+</body>
+</html>
